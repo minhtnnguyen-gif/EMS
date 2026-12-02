@@ -139,6 +139,7 @@ const thumb=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;
 /* language: Vietnamese labels are applied to the rendered page; stored values and your data stay unchanged */
 let lang='en';try{lang=localStorage['ems-lang']||'en'}catch(e){}
 const VI=new Map(Object.entries({
+'Edit color':'Sửa màu',
 '‹ Previous':'‹ Trước','Next ›':'Sau ›','Page':'Trang',
 '+ Add color':'+ Thêm màu','Thread cost':'Chi phí chỉ',
 'Register an account':'Đăng ký tài khoản','Register a new account':'Đăng ký tài khoản mới','I already have an account':'Tôi đã có tài khoản','Register':'Đăng ký','Confirm password':'Xác nhận mật khẩu','Passwords do not match.':'Mật khẩu nhập lại không khớp.',
@@ -199,6 +200,7 @@ const VI=new Map(Object.entries({
 'Color name':'Tên màu','HEX (optional, e.g. #1a2b3c)':'Mã HEX (không bắt buộc, ví dụ #1a2b3c)','Missing color code':'Thiếu mã màu','Unknown source or target brand':'Thương hiệu gốc hoặc đích không xác định'}));
 const TY=x=>x.replace(/match type not stated/g,'chưa nêu loại khớp').replace(/Exact/g,'Chính xác').replace(/Closest/g,'Gần nhất').replace(/Approximate/g,'Xấp xỉ');
 const RX=[
+[/^Duplicate code: (.+) already exists in (.+)\.$/,(a,c)=>`Trùng mã: ${a} đã tồn tại trong loại ${tr(c)}.`],
 [/^Showing (\d+)–(\d+) of (\d+)$/,(a,b,c)=>`Hiển thị ${a}–${b} trong tổng số ${c}`],
 [/^of (\d+)$/,n=>`/ ${n}`],
 [/^(\d+) rows$/,n=>`${n} dòng`],
@@ -289,7 +291,16 @@ const act={
  commit:()=>{(pend.k=='colors'?S.colors:S.maps).push(...pend.ok);pend=null;save();r()},
  addcolor:()=>{const o={id:uid(),brand:$('#ab').value,cat:$('#ac').value,code:$('#acode').value.trim(),name:$('#an').value.trim(),hex:'',coll:'',status:'Active',src:'Manual',upd:today()},h=$('#ah').value.trim().replace('#','');
   if(/^[0-9a-f]{6}$/i.test(h))o.hex='#'+h;if(!o.code)return say('Enter a color code.');if(S.colors.some(c=>ck(c)==ck(o)))return say('That code already exists for this brand and category.');S.colors.push(o);save();r()},
- editcolor:async d=>{const c=S.colors.find(x=>x.id==d.id),n=await askText('Color name',c.name);if(n===null)return;const h=await askText('HEX (optional, e.g. #1a2b3c)',c.hex);c.name=n;if(h!==null)c.hex=/^#?[0-9a-f]{6}$/i.test(h)?'#'+h.replace('#',''):'';c.upd=today();save();r()},
+ editcolor:d=>{const c=S.colors.find(x=>x.id==d.id);if(!c)return;const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center;z-index:99;padding:16px';
+  w.innerHTML=`<form class="card" style="max-width:420px;width:100%;margin:0"><h3>Edit color</h3><p class="m" style="margin-top:0">${esc(c.brand)}</p><label>Category<select id="ecC">${opts(CATS,c.cat)}</select></label><label style="margin-top:8px">Code<input id="ecK" value="${esc(c.code)}"></label><label style="margin-top:8px">Name<input id="ecN" value="${esc(c.name)}"></label><p id="ecM" class="bad" role="alert"></p><div class="row" style="justify-content:flex-end;margin:0"><button type="button" id="ecX">Cancel</button><button class="p" type="submit">Save changes</button></div></form>`;
+  document.body.appendChild(w);loc(w);w.querySelector('#ecX').onclick=()=>w.remove();w.querySelector('#ecK').focus();
+  w.querySelector('form').onsubmit=ev=>{ev.preventDefault();const cat=w.querySelector('#ecC').value,code=w.querySelector('#ecK').value.trim(),name=w.querySelector('#ecN').value.trim(),m=w.querySelector('#ecM');
+   if(!code){m.textContent=tr('Enter a color code.');return}
+   if(S.colors.some(x=>x.id!=c.id&&x.brand==c.brand&&x.cat==cat&&x.code.toLowerCase()==code.toLowerCase())){m.textContent=tr('Duplicate code: '+c.brand+' '+code+' already exists in '+cat+'.');return}
+   const oc=c.cat,ok=c.code;if(oc!=cat||ok!=code){/* keep mappings and recipes pointing at this color */
+    S.maps.forEach(x=>{if(x.sb==c.brand&&x.sc==oc&&x.scode==ok){x.sc=cat;x.scode=code}if(x.tb==c.brand&&x.tc==oc&&x.tcode==ok){x.tc=cat;x.tcode=code}});
+    S.patterns.forEach(p=>p.recipes.forEach(rc=>rc.lines.forEach(l=>{if(l.brand==c.brand&&l.cat==oc&&l.code==ok){l.cat=cat;l.code=code;p.updated=today()}})))}
+   c.cat=cat;c.code=code;c.name=name;c.upd=today();w.remove();save();r()}},
  togcolor:d=>{const c=S.colors.find(x=>x.id==d.id);c.status=c.status=='Active'?'Discontinued':'Active';c.upd=today();save();r()},
  delcolor:async d=>{const c=S.colors.find(x=>x.id==d.id),used=S.maps.some(m=>(m.sb==c.brand&&m.scode==c.code)||(m.tb==c.brand&&m.tcode==c.code))||S.patterns.some(p=>p.recipes.some(x=>x.lines.some(l=>l.brand==c.brand&&l.code==c.code)));
   if(used)return say('This color is used by a mapping or recipe. Mark it as discontinued instead.');if(await ask('Delete '+c.brand+' '+c.code+'?')){S.colors=S.colors.filter(x=>x.id!=d.id);save();r()}},
