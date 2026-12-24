@@ -35,7 +35,7 @@ input:focus::placeholder,textarea:focus::placeholder{color:transparent}
 const BR=['DMC','Cosmo','Olympus','Anchor','Madeira','Au Ver à Soie','Gütermann','Au Chinois','Airo'];
 const CATS=['Stranded Cotton','Perle Cotton','Silk Thread','Metallic Thread','Variation Thread','Wool Thread','Satin Floss'];
 const AC=['Original pattern','Line art','Embroidered result','Detail photo','Other'];
-const T=[['patterns','Patterns'],['colors','Colors'],['convert','Convert'],['prices','Prices & labor'],['data','Backup']];
+const T=[['patterns','Patterns'],['colors','Colors'],['convert','Convert'],['prices','Prices & labor'],['trade','Trade'],['data','Backup']];
 const K='ems-v2',$=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9),today=()=>new Date().toISOString().slice(0,10);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const vnd=n=>new Intl.NumberFormat('vi-VN').format(Math.round(n||0))+' ₫';
@@ -48,12 +48,12 @@ const ask=m=>dlg(m,'ask'),say=m=>dlg(m,'say'),askText=(m,v)=>dlg(m,'text',v);
 const opts=(a,v)=>a.map(x=>`<option${x==v?' selected':''}>${esc(x)}</option>`).join('');
 if(!localStorage['ems-wiped']){try{localStorage.removeItem('ems-v1');indexedDB.deleteDatabase('ems-files');localStorage['ems-wiped']='1'}catch(e){}}
 let S={};try{S=JSON.parse(localStorage[K])}catch(e){}
-S=Object.assign({n:0,rate:0,colors:[],maps:[],prices:[],patterns:[]},S);S.patterns.forEach(p=>p.atts.forEach(a=>delete a.th));
+S=Object.assign({n:0,rate:0,colors:[],maps:[],prices:[],trades:[],patterns:[]},S);S.patterns.forEach(p=>p.atts.forEach(a=>delete a.th));
 let LOCAL=S,PUB=null,ro=false,CLOUD=true;/* PUB = published data.json (read-only for visitors); LOCAL = this browser's editable copy */
 const OWN=(()=>{try{if(location.hash=='#edit')localStorage['ems-owner']='1';return localStorage['ems-owner']=='1'}catch(e){return location.hash=='#edit'}})();
-const OKA=new Set(['csort','cpage','tab','back','openp','pview','print','find','expcost','expall','expcolors','expmaps','auth']);
+const OKA=new Set(['csort','cpage','tab','back','openp','pview','print','find','expcost','expall','expcolors','expmaps','exptrade','auth']);
 const save=()=>{if(ro)return;if(CLOUD){sched();return}try{localStorage[K]=JSON.stringify(S,(k,v)=>k=='th'?undefined:v)}catch(e){say('Browser storage is full. Export a backup, then remove unused data.')}};
-let tab='patterns',sel=null,pend=null,stage=null,F={},CV={sb:'DMC',cat:CATS[0],code:'',tb:[],go:0};
+let UPL=false,tab='patterns',sel=null,pend=null,stage=null,F={},CV={sb:'DMC',cat:CATS[0],code:'',tb:[],go:0};
 /* attachment files live in IndexedDB so originals are preserved */
 const idb=new Promise((r,j)=>{const q=indexedDB.open('ems-files',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});idb.catch(()=>{});
 const fput=async(id,b)=>{const d=await idb;return new Promise((r,j)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(b,id);t.oncomplete=r;t.onerror=t.onabort=()=>j(t.error)})};
@@ -104,7 +104,7 @@ function recH(p,r){const rows=r.lines.map((l,i)=>{const d=`data-c="ln" data-r="$
  return `<tr><td class="m">${i+1}</td><td><select ${d} data-k="brand">${opts(BR,l.brand)}</select></td><td><select ${d} data-k="cat">${opts(CATS,l.cat)}</select></td><td>${swatch(f)}<input ${d} data-k="code" list="${id}" value="${esc(l.code)}" size="8" placeholder="Code"><datalist id="${id}">${S.colors.filter(c=>c.brand==l.brand&&c.cat==l.cat&&c.status=='Active').map(c=>`<option value="${esc(c.code)}">${esc(c.name)}</option>`).join('')}</datalist></td><td><input type="number" step="0.01" min="0" ${d} data-k="qty" value="${l.qty}" style="width:80px"></td><td class="n">${pr?vnd(pr):'<span class="bad">No price</span>'}</td><td class="n">${vnd(lc(l))}</td><td><button class="x" data-a="delln" data-r="${r.id}" data-i="${i}" aria-label="Remove color">✕</button></td></tr>${l.hint?`<tr><td colspan="8" class="m">${esc(l.hint)}</td></tr>`:''}`}).join('');
  return `<div class="card">${r.draft?`<div class="note">Draft from conversion. Review each color, then confirm. <button class="p" data-a="confirm" data-r="${r.id}">Confirm recipe</button></div>`:''}<div class="row"><input data-c="rname" data-r="${r.id}" value="${esc(r.name)}" placeholder="${esc(rn({lines:r.lines}))}" style="flex:1"><select data-c="conv" data-r="${r.id}" class="noprint"><option value="">Convert to…</option>${BR.map(b=>`<option>${esc(b)}</option>`).join('')}</select><button class="x" data-a="delrec" data-r="${r.id}">Delete</button></div><div class="tw"><table class="rt"><tr><th>#</th><th>Brand</th><th>Category</th><th>Code</th><th>Skeins</th><th class="n">Price/skein</th><th class="n">Cost</th><th></th></tr>${rows}<tr class="addrow edit"><td colspan="8"><button data-a="addln" data-r="${r.id}">+ Add color</button></td></tr><tr class="tot"><td colspan="6" class="n"><b>Thread cost</b></td><td class="n"><b>${vnd(rcost(r))}</b></td><td></td></tr></table></div></div>`}
 function stgV(){if(!stage)return '';const e=!!stage.id;
- return `<div class="note noprint"><h3>${e?'Edit attachment':'New attachment'}</h3>${e?`<div class="row"><label style="flex:1">File name<input data-c="stg" data-k="name" value="${esc(stage.name)}"></label></div>`:''}<div class="row"><label>Category<select data-c="stg" data-k="cat">${opts(AC,stage.cat)}</select></label><label style="flex:1">Description (optional)<input data-c="stg" data-k="desc" value="${esc(stage.desc)}"></label></div><div class="row">${stage.file?`<b>${esc(stage.file.name)}</b><button class="x" data-a="stgclear">Remove file</button>`:`<label>${e?'Replace file (optional)':'File'}: PNG, JPG, BMP or PDF<input type="file" accept=".png,.jpg,.jpeg,.bmp,.pdf" data-c="stgf"></label>`}</div><label style="flex-direction:row;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" data-c="stgp"${stage.primary?' checked':''}>Primary reference image</label><div class="row"><button class="p" data-a="stgsave"${e||stage.file?'':' disabled'}>${e?'Save changes':'Add attachment'}</button><button data-a="stgx">Cancel</button></div></div>`}
+ return `<div class="note noprint"><h3>${e?'Edit attachment':'New attachment'}</h3>${e?`<div class="row"><label style="flex:1">File name<input data-c="stg" data-k="name" value="${esc(stage.name)}"></label></div>`:''}<div class="row"><label>Category<select data-c="stg" data-k="cat">${opts(AC,stage.cat)}</select></label><label style="flex:1">Description (optional)<input data-c="stg" data-k="desc" value="${esc(stage.desc)}"></label></div><div class="row">${stage.file?`<b>${esc(stage.file.name)}</b><button class="x" data-a="stgclear">Remove file</button>`:`<label>${e?'Replace file (optional)':'File'}: PNG, JPG, BMP or PDF<input type="file" accept=".png,.jpg,.jpeg,.bmp,.pdf" data-c="stgf"></label>`}</div><label style="flex-direction:row;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" data-c="stgp"${stage.primary?' checked':''}>Primary reference image</label><div class="row"><button class="p" data-a="stgsave"${UPL||!(e||stage.file)?' disabled':''}>${UPL?'Uploading…':e?'Save changes':'Add attachment'}</button><button data-a="stgx"${UPL?' disabled':''}>Cancel</button>${UPL?'<span class="m" role="status">Uploading the file. Large photos can take a few seconds.</span>':''}</div></div>`}
 function patV(){const p=P(),L=p.labor||{},f=(k,ph,t,x)=>`<label style="${x||''}">${ph}<input ${t||''} data-c="pf" data-k="${k}" value="${esc(p[k])}"></label>`;
  const rs=p.recipes,lb=lab(p),best=Math.min(...rs.map(r=>rcost(r)+lb));
  return `<div class="row noprint"><button data-a="back">← All patterns</button><button data-a="print">Print / save as PDF</button><button data-a="copyp">Copy pattern</button><button data-a="expcost">Export cost summary</button><button class="x" data-a="delp">Delete pattern</button></div>
@@ -134,11 +134,13 @@ function prV(){const L=[...S.prices].sort((a,b)=>a.brand.localeCompare(b.brand)|
  <div class="card"><h3>Default hourly labor rate</h3><input type="number" min="0" data-c="rate" value="${S.rate||''}" placeholder="₫ per hour"></div>`}
 const dtV=()=>`<div class="card"><h2>Backup and export</h2><p class="m edit">${CLOUD?'Data is stored in the shared online database. Export a backup regularly.':'Data is stored in this browser only. Export a backup regularly.'} The JSON backup holds patterns, recipes, colors, mappings, prices and attachment files, so you can move everything to another browser or device with Restore from backup.</p><div class="row"><button class="p" data-a="bk">Download JSON backup</button><label>Restore from backup<input type="file" accept=".json" data-c="rest"></label></div><div class="row"><button data-a="expall">Export patterns and recipes CSV</button><button data-a="expcost">Export cost summary CSV</button><button data-a="expcolors">Export color catalog CSV</button><button data-a="expmaps">Export mappings CSV</button></div><div class="row"><button class="x" data-a="wipe">Delete all data in this browser</button></div></div><div class="card edit"><h3>Publish for other users</h3><p class="m">Creates a ZIP containing data.json and a files folder. Unzip it and upload both into the root of your GitHub repository, next to index.html. Everyone who opens the site will then see this data (read-only). Photos are resized to keep the site fast.</p><div class="row"><button class="p" data-a="pubzip">Create publish package (ZIP)</button>${PUB?'<button data-a="loadpub">Replace my editable data with the published data</button>':''}</div></div>${CLOUD?'<div class="card edit"><h3>Online database</h3><p class="m">Upload the patterns, colors, prices and attachment photos stored in this browser to the shared online database. This replaces everything that is currently online.</p><button class="p" data-a="uplocal">Upload the data in this browser to the online database</button></div>':''}`;
 /* small JPEG thumbnails are kept as data URLs so photos show even where blob URLs are blocked */
-const findAtt=id=>{for(const p of S.patterns){const a=p.atts.find(x=>x.id==id);if(a)return a}};
+const findAtt=id=>{for(const p of S.patterns){const a=p.atts.find(x=>x.id==id);if(a)return a}for(const t of S.trades||[]){const a=(t.photos||[]).find(x=>x.id==id);if(a)return a}};
 const thumb=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const k=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.75))};im.src=fr.result};fr.readAsDataURL(b)});
 /* language: Vietnamese labels are applied to the rendered page; stored values and your data stay unchanged */
 let lang='en';try{lang=localStorage['ems-lang']||'en'}catch(e){}
 const VI=new Map(Object.entries({
+'Trade':'Mua bán','Add goods':'Thêm hàng','Search goods or source':'Tìm theo tên hàng hoặc nguồn mua','Export CSV':'Xuất CSV','Photos':'Ảnh','Photo':'Ảnh','Buy price':'Giá mua','Sell price':'Giá bán','Quantity':'Số lượng','Difference per unit':'Chênh lệch mỗi đơn vị','Total difference':'Tổng chênh lệch','Total buy cost':'Tổng tiền mua','Total sell value':'Tổng tiền bán','No goods here yet. Select “Add goods” to add one.':'Chưa có hàng nào. Chọn “Thêm hàng” để thêm.','Name of the goods':'Tên hàng','Source (free text or a link)':'Nguồn mua (nhập tự do hoặc dán liên kết)','Shop name, address or link':'Tên cửa hàng, địa chỉ hoặc liên kết','Open link ↗':'Mở liên kết ↗','Buy price (₫ per unit)':'Giá mua (₫ mỗi đơn vị)','Sell price (₫ per unit)':'Giá bán (₫ mỗi đơn vị)','Add photos: PNG, JPG, WEBP, GIF or BMP':'Thêm ảnh: PNG, JPG, WEBP, GIF hoặc BMP','Remove photo':'Xóa ảnh','New':'Mới','Save goods':'Lưu hàng','Delete goods':'Xóa hàng','Enter the name of the goods.':'Hãy nhập tên hàng.','Delete these goods and their photos? This cannot be undone.':'Xóa mặt hàng này cùng các ảnh? Không thể hoàn tác.','Trade management':'Quản lý mua bán',
+'Uploading…':'Đang tải lên…','Uploading the file. Large photos can take a few seconds.':'Đang tải tệp lên. Ảnh dung lượng lớn có thể mất vài giây.','The pattern could not be found. Go back to the pattern list and try again.':'Không tìm thấy mẫu thêu. Hãy quay lại danh sách mẫu và thử lại.',
 'Edit color':'Sửa màu',
 '‹ Previous':'‹ Trước','Next ›':'Sau ›','Page':'Trang',
 '+ Add color':'+ Thêm màu','Thread cost':'Chi phí chỉ',
@@ -200,6 +202,8 @@ const VI=new Map(Object.entries({
 'Color name':'Tên màu','HEX (optional, e.g. #1a2b3c)':'Mã HEX (không bắt buộc, ví dụ #1a2b3c)','Missing color code':'Thiếu mã màu','Unknown source or target brand':'Thương hiệu gốc hoặc đích không xác định'}));
 const TY=x=>x.replace(/match type not stated/g,'chưa nêu loại khớp').replace(/Exact/g,'Chính xác').replace(/Closest/g,'Gần nhất').replace(/Approximate/g,'Xấp xỉ');
 const RX=[
+[/^The goods could not be saved\. Details: (.*)$/s,(a)=>'Không thể lưu hàng. Chi tiết: '+a],
+[/^(.+) is not a supported photo\. Use PNG, JPG, WEBP, GIF or BMP\.$/,(a)=>a+' không phải ảnh được hỗ trợ. Hãy dùng PNG, JPG, WEBP, GIF hoặc BMP.'],
 [/^Duplicate code: (.+) already exists in (.+)\.$/,(a,c)=>`Trùng mã: ${a} đã tồn tại trong loại ${tr(c)}.`],
 [/^Showing (\d+)–(\d+) of (\d+)$/,(a,b,c)=>`Hiển thị ${a}–${b} trong tổng số ${c}`],
 [/^of (\d+)$/,n=>`/ ${n}`],
@@ -241,7 +245,7 @@ function loc(root){if(lang!='vi')return;
 function applyHead(){$('#ttl').textContent=lang=='vi'?'Hệ thống quản lý thêu':'Embroidery Management System';document.title=$('#ttl').textContent;document.documentElement.lang=lang;$('#lang').value=lang;const mo=$('#mode');mo.style.display=!CLOUD&&PUB&&OWN?'':'none';mo.options[0].text=lang=='vi'?'Dữ liệu đã công bố (chỉ xem)':'Published data (read-only)';mo.options[1].text=lang=='vi'?'Dữ liệu của tôi (có thể sửa)':'My editable data';mo.value=ro?'pub':'local';const au=$('#auth'),v=lang=='vi';au.style.display=CLOUD?'':'none';au.textContent=SESS?(v?'Đăng xuất':'Sign out'):(v?'Đăng nhập / Đăng ký':'Sign in / Register');au.title=SESS&&SESS.user?SESS.user.email:'';$('#sync').textContent=CLOUD?((SESS&&SESS.user?SESS.user.email+' · ':'')+(SYNC?(v?{saving:'Đang lưu…',saved:'Đã lưu trực tuyến'}:{saving:'Saving…',saved:'Saved online'})[SYNC]:(ro?(v?'Chỉ xem':'View only'):(v?'Có thể sửa':'Can edit')))):''}
 function r(){const id=document.activeElement&&document.activeElement.id;
  $('#nav').innerHTML=T.map(([k,l])=>`<button data-a="tab" data-k="${k}" class="${tab==k?'on':''}">${l}</button>`).join('');
- $('#app').innerHTML=({patterns:()=>sel&&P()?patV():listV(),colors:colV,convert:cvV,prices:prV,data:dtV})[tab]();
+ $('#app').innerHTML=({patterns:()=>sel&&P()?patV():listV(),colors:colV,convert:cvV,prices:prV,trade:trV,data:dtV})[tab]();
  loc($('#nav'));loc($('#app'));
  if(CLOUD)document.querySelectorAll('#app [data-a=pubzip]').forEach(e=>e.closest('.card').remove());
  if(ro){document.querySelectorAll('#app [data-a]').forEach(e=>{if(!OKA.has(e.dataset.a))e.remove()});document.querySelectorAll('#app .edit,#app [data-c=conv],#app [data-c=rest]').forEach(e=>e.remove());document.querySelectorAll('#app [data-c]').forEach(e=>{if(!['cf','cv','cvt'].includes(e.dataset.c))e.disabled=true})}
@@ -254,8 +258,64 @@ function r(){const id=document.activeElement&&document.activeElement.id;
   else if(ro||CLOUD){const a=findAtt(id);if(a&&a.url)el.href=a.url}
   else{const b=await fget(id).catch(()=>null);if(b)el.href=URL.createObjectURL(b)}})}
 const sumRows=()=>{const o=[['Pattern ID','Pattern','Recipe','Thread cost (VND)','Labor cost (VND)','Total (VND)']];S.patterns.forEach(p=>p.recipes.forEach(x=>o.push([p.id,p.name,rn(x),Math.round(rcost(x)),Math.round(lab(p)),Math.round(rcost(x)+lab(p))])));return o};
-const done=(s,bad,why)=>`Done: ${s.patterns.length} patterns, ${s.colors.length} colors, ${s.maps.length} mappings, ${s.prices.length} prices.`+(bad?` ${bad} attachments could not be uploaded and were left out. Details: ${why}`:'');
+const done=(s,bad,why)=>`Done: ${s.patterns.length} patterns, ${s.colors.length} colors, ${s.maps.length} mappings, ${s.prices.length} prices, ${(s.trades||[]).length} trade items.`+(bad?` ${bad} attachments could not be uploaded and were left out. Details: ${why}`:'');
+/* ---- Trade management ---- */
+let TG=null;
+const isUrl=v=>/^(https?:\/\/|www\.)[^\s]+$/i.test(String(v||'').trim()),toUrl=v=>{v=String(v).trim();return /^www\./i.test(v)?'https://'+v:v};
+const srcH=v=>isUrl(v)?`<a href="${esc(toUrl(v))}" target="_blank" rel="noopener noreferrer">Open link ↗</a>`:'';
+const tnum=v=>v===''||v==null?0:(+v||0),tdiff=t=>tnum(t.sell)-tnum(t.buy);
+const sgn=n=>`<span class="${n<0?'bad':''}">${n>0?'+':n<0?'−':''}${vnd(Math.abs(n))}</span>`;
+const phs=t=>(t.photos||[]).map(a=>`<a data-f="${a.id}" target="_blank" rel="noopener" aria-label="Photo"><img class="tn" data-f="${a.id}" alt=""></a>`).join(' ');
+const tdiffH=t=>{const d=tdiff(t),b=tnum(t.buy);return sgn(d)+(b>0?`<div class="m">${(d/b*100).toFixed(1)}%</div>`:'')};
+function trV(){
+ if(TG)return trForm();
+ const q=(F.tq||'').toLowerCase(),L=(S.trades||[]).filter(t=>(t.name+' '+(t.source||'')+' '+(t.note||'')).toLowerCase().includes(q));
+ const tb=L.reduce((a,t)=>a+tnum(t.buy)*tnum(t.qty),0),ts=L.reduce((a,t)=>a+tnum(t.sell)*tnum(t.qty),0);
+ return `<div class="row"><input id="tq" data-live="tq" placeholder="Search goods or source" value="${esc(F.tq||'')}" style="flex:1"><button data-a="exptrade">Export CSV</button><button class="p edit" data-a="tnew">Add goods</button></div>`+
+ (L.length?`<div class="row"><span class="tag">Total buy cost</span> <b>${vnd(tb)}</b> <span class="tag">Total sell value</span> <b>${vnd(ts)}</b> <span class="tag">Total difference</span> <b>${sgn(ts-tb)}</b></div>
+ <div class="card tw"><table><tr><th>Photos</th><th>Name</th><th>Source</th><th class="n">Buy price</th><th class="n">Sell price</th><th class="n">Quantity</th><th class="n">Difference per unit</th><th class="n">Total difference</th><th class="edit"></th></tr>${L.map(t=>`<tr><td><div style="display:flex;gap:4px;flex-wrap:wrap;min-width:120px">${phs(t)}</div></td><td><b>${esc(t.name)}</b>${t.note?`<div class="m">${esc(t.note)}</div>`:''}</td><td>${isUrl(t.source)?srcH(t.source):esc(t.source||'')}</td><td class="n">${vnd(t.buy)}</td><td class="n">${vnd(t.sell)}</td><td class="n">${esc(tnum(t.qty))}</td><td class="n">${tdiffH(t)}</td><td class="n">${sgn(tdiff(t)*tnum(t.qty))}</td><td class="edit"><button data-a="tedit" data-id="${t.id}">Edit</button></td></tr>`).join('')}</table></div>`
+ :'<p class="m">No goods here yet. Select “Add goods” to add one.</p>')}
+function trForm(){const g=TG,e=!!g.id,d=`data-c="trg"`;
+ return `<div class="card"><h3>${e?'Edit goods':'Add goods'}</h3>
+ <div class="row"><label style="flex:1;min-width:220px">Name<input ${d} data-k="name" value="${esc(g.name)}" placeholder="Name of the goods"></label></div>
+ <div class="row"><label style="flex:1;min-width:220px">Source (free text or a link)<input ${d} data-k="source" value="${esc(g.source)}" placeholder="Shop name, address or link"></label><span id="trl"></span></div>
+ <div class="row"><label>Buy price (₫ per unit)<input type="number" min="0" step="any" ${d} data-k="buy" value="${esc(g.buy)}" style="width:150px"></label><label>Sell price (₫ per unit)<input type="number" min="0" step="any" ${d} data-k="sell" value="${esc(g.sell)}" style="width:150px"></label><label>Quantity<input type="number" min="0" step="any" ${d} data-k="qty" value="${esc(g.qty)}" style="width:100px"></label></div>
+ <p class="m" id="trd"></p>
+ <div class="row"><label style="flex:1;min-width:220px">Notes<textarea ${d} data-k="note" rows="2">${esc(g.note)}</textarea></label></div>
+ <h3>Photos</h3><div class="row">${g.photos.map(a=>`<span><a data-f="${a.id}" target="_blank" rel="noopener"><img class="tn" data-f="${a.id}" alt=""></a><br><button class="x" data-a="trdp" data-id="${a.id}"${UPL?' disabled':''}>Remove photo</button></span>`).join('')}${g.files.map((n,i)=>`<span><img class="tn" src="${n.url}" alt=""><br><span class="tag">New</span> <button class="x" data-a="trdn" data-i="${i}"${UPL?' disabled':''}>Remove photo</button></span>`).join('')}</div>
+ <div class="row"><label>Add photos: PNG, JPG, WEBP, GIF or BMP<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,image/*" multiple data-c="trf"${UPL?' disabled':''}></label></div>
+ <div class="row"><button class="p" data-a="tsave"${UPL?' disabled':''}>${UPL?'Uploading…':'Save goods'}</button><button data-a="tcancel"${UPL?' disabled':''}>Cancel</button>${e?`<button class="x" data-a="tdel"${UPL?' disabled':''}>Delete goods</button>`:''}${UPL?'<span class="m" role="status">Uploading the file. Large photos can take a few seconds.</span>':''}</div></div>`}
+function trUpd(){const g=TG;if(!g)return;const l=$('#trl'),d=$('#trd');if(l){l.innerHTML=srcH(g.source);loc(l)}
+ if(d){const t={buy:g.buy,sell:g.sell},df=tdiff(t);d.innerHTML=`<span>Difference per unit</span>: <b>${sgn(df)}</b> · <span>Total difference</span>: <b>${sgn(df*tnum(g.qty))}</b>`;loc(d)}}
+const trClean=async a=>{await fdel(a.id);fdel('th:'+a.id);if(CLOUD){delFile(a.path);delFile(a.tpath)}};
+const trAct={
+ tnew:()=>{TG={id:null,name:'',source:'',buy:'',sell:'',qty:1,note:'',created:null,photos:[],files:[],removed:[]};r();trUpd()},
+ tedit:d=>{const t=S.trades.find(x=>x.id==d.id);if(!t)return;TG={id:t.id,name:t.name||'',source:t.source||'',buy:t.buy,sell:t.sell,qty:t.qty,note:t.note||'',created:t.created,photos:[...(t.photos||[])],files:[],removed:[]};r();trUpd();scrollTo(0,0)},
+ tcancel:()=>{if(UPL)return;TG.files.forEach(n=>URL.revokeObjectURL(n.url));TG=null;r()},
+ trdp:d=>{if(UPL)return;const a=TG.photos.find(x=>x.id==d.id);if(!a)return;TG.photos=TG.photos.filter(x=>x!==a);TG.removed.push(a);r();trUpd()},
+ trdn:d=>{if(UPL)return;const n=TG.files[+d.i];if(!n)return;URL.revokeObjectURL(n.url);TG.files.splice(+d.i,1);r();trUpd()},
+ tdel:async()=>{if(!TG||!TG.id||UPL)return;if(!await ask('Delete these goods and their photos? This cannot be undone.'))return;const t=S.trades.find(x=>x.id==TG.id);if(t)for(const a of t.photos||[])await trClean(a);S.trades=S.trades.filter(x=>x.id!=TG.id);TG.files.forEach(n=>URL.revokeObjectURL(n.url));TG=null;save();r()},
+ tsave:async()=>{if(!TG||UPL)return;const g=TG;if(!String(g.name).trim())return say('Enter the name of the goods.');
+  UPL=true;r();trUpd();
+  try{const photos=[...g.photos];
+   for(const n of g.files){const f=n.f,e=ext(f.name);let bl=f,fname=f.name,type=f.type||({'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.gif':'image/gif','.bmp':'image/bmp'})[e]||'image/jpeg';
+    try{bl=await shrink(f,1600,.85);type='image/jpeg';fname=f.name.replace(/\.[^.]+$/,'')+'.jpg'}catch(x){}
+    const a={id:uid(),name:fname,type,date:today()};
+    if(CLOUD)await attachBlob(a,bl,fname);else await fput(a.id,bl);
+    photos.push(a)}
+   for(const a of g.removed)await trClean(a);
+   const o={id:g.id||uid(),name:String(g.name).trim(),source:String(g.source||'').trim(),buy:tnum(g.buy),sell:tnum(g.sell),qty:tnum(g.qty),note:String(g.note||'').trim(),photos,created:g.created||today(),updated:today()};
+   const L=S.trades||(S.trades=[]),i=L.findIndex(x=>x.id==o.id);if(i<0)L.unshift(o);else L[i]=o;
+   g.files.forEach(n=>URL.revokeObjectURL(n.url));TG=null;UPL=false;save();r()}
+  catch(x){UPL=false;r();trUpd();say('The goods could not be saved. Details: '+(x&&x.message||x))}},
+ exptrade:()=>{const o=[['Name','Source','Buy price (VND)','Sell price (VND)','Quantity','Difference per unit (VND)','Total difference (VND)','Date added','Notes']];(S.trades||[]).forEach(t=>o.push([t.name,t.source||'',tnum(t.buy),tnum(t.sell),tnum(t.qty),tdiff(t),tdiff(t)*tnum(t.qty),t.created||'',t.note||'']));dl('trade-goods.csv',toCSV(o))}
+};
+const trCh={
+ trg:e=>{if(!TG)return;TG[e.dataset.k]=e.value;trUpd()},
+ trf:e=>{if(!TG)return;const bad=[];for(const f of e.files){if(!/\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name)){bad.push(f.name);continue}TG.files.push({f,url:URL.createObjectURL(f)})}e.value='';r();trUpd();if(bad.length)say(bad.join(', ')+' is not a supported photo. Use PNG, JPG, WEBP, GIF or BMP.')}
+};
 const act={
+ ...trAct,
  tab:d=>{tab=d.k;r();scrollTo(0,0)},back:()=>{sel=null;stage=null;r()},pview:d=>{F.pv=d.k;r()},print:()=>print(),
  newp:async()=>{await nextN();const p={id:'P-'+String(S.n).padStart(4,'0'),name:'',desc:'',w:'',h:'',created:today(),updated:today(),labor:{},recipes:[],atts:[]};S.patterns.unshift(p);sel=p.id;save();r()},
  copyp:async()=>{const p=P(),n=JSON.parse(JSON.stringify(p));await nextN();n.id='P-'+String(S.n).padStart(4,'0');n.name=p.name?p.name+' (copy)':'';n.created=n.updated=today();n.recipes.forEach(x=>x.id=uid());
@@ -264,13 +324,18 @@ const act={
  delp:async()=>{const p=P();if(!await ask('Delete '+(p.name||p.id)+' with its recipes and attachments? This cannot be undone.'))return;for(const a of p.atts){await fdel(a.id);fdel('th:'+a.id);if(CLOUD){delFile(a.path);delFile(a.tpath)}}S.patterns=S.patterns.filter(x=>x.id!=p.id);sel=null;save();r()},
  stgopen:()=>{stage={id:null,cat:AC[0],desc:'',name:'',file:null,primary:!P().atts.some(a=>a.primary)};r()},
  stged:d=>{const a=P().atts.find(x=>x.id==d.id);stage={id:a.id,cat:a.cat,desc:a.desc,name:a.name,file:null,primary:!!a.primary};r()},
- stgx:()=>{stage=null;r()},
+ stgx:()=>{if(UPL)return;stage=null;r()},
  stgclear:()=>{stage.file=null;r()},
- stgsave:async()=>{if(!stage)return;const p=P(),st=stage;let a=st.id?p.atts.find(x=>x.id==st.id):null;if(!a&&!st.file)return;
-  try{if(st.file){const id=a?a.id:uid(),f=st.file,type=f.type||(/pdf$/i.test(f.name)?'application/pdf':'image/bmp'),fresh=!a,oldp=a&&a.path;if(fresh)a={id,date:today()};a.type=type;if(CLOUD){await attachBlob(a,f,f.name);if(oldp&&oldp!=a.path)delFile(oldp)}else{await fput(id,f);fdel('th:'+a.id)}if(fresh)p.atts.push(a);if(!st.name)st.name=f.name}}catch(x){return say('The file could not be saved. Details: '+(x&&x.message||x))}
-  a.name=st.name||a.name;a.cat=st.cat;a.desc=st.desc;
-  if(st.primary&&/^image/.test(a.type))p.atts.forEach(x=>x.primary=x.id==a.id);else{a.primary=false;if(!p.atts.some(x=>x.primary)){const im=p.atts.find(x=>x!==a&&/^image/.test(x.type));if(im)im.primary=true}}
-  stage=null;p.updated=today();save();r()},
+ stgsave:async()=>{if(!stage||UPL)return;const p=P(),st=stage;if(!p)return say('The pattern could not be found. Go back to the pattern list and try again.');let a=st.id?p.atts.find(x=>x.id==st.id):null;if(!a&&!st.file)return;
+  UPL=true;r();
+  try{
+   if(st.file){const id=a?a.id:uid(),f=st.file,e=ext(f.name),type=f.type||({'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.bmp':'image/bmp','.pdf':'application/pdf'})[e]||'application/octet-stream',fresh=!a,oldp=a&&a.path;if(fresh)a={id,date:today()};a.type=type;
+    if(CLOUD){await attachBlob(a,f,f.name);if(oldp&&oldp!=a.path)delFile(oldp)}else{await fput(id,f);fdel('th:'+a.id)}
+    if(fresh)p.atts.push(a);if(!st.name)st.name=f.name}
+   a.name=st.name||a.name;a.cat=st.cat;a.desc=st.desc;
+   if(st.primary&&/^image/.test(a.type))p.atts.forEach(x=>x.primary=x.id==a.id);else{a.primary=false;if(!p.atts.some(x=>x.primary)){const im=p.atts.find(x=>x!==a&&/^image/.test(x.type));if(im)im.primary=true}}
+   stage=null;p.updated=today();UPL=false;save();r()}
+  catch(x){UPL=false;r();say('The file could not be saved. Details: '+(x&&x.message||x))}},
  openp:d=>{sel=d.id;stage=null;r();scrollTo(0,0)},
  addrec:()=>{P().recipes.push({id:uid(),name:'',notes:'',lines:[{brand:'DMC',cat:CATS[0],code:'',qty:''}]});save();r()},
  delrec:async d=>{if(await ask('Delete this recipe?')){const p=P();p.recipes=p.recipes.filter(x=>x.id!=d.r);save();r()}},
@@ -312,10 +377,11 @@ const act={
  addprice:()=>{const p=+$('#pp').value;if(!(p>0))return say('Enter a price above 0.');S.prices.push({id:uid(),brand:$('#pb').value,type:$('#pt').value,price:p,date:$('#pd').value||today(),upd:today()});save();r()},
  wipe:async()=>{if(!await ask('Delete ALL patterns, colors, mappings, prices and attachments in this browser? This cannot be undone.'))return;(await idb).close();localStorage.removeItem(K);indexedDB.deleteDatabase('ems-files').onsuccess=()=>location.reload()},
  auth:()=>SESS?signOut():signIn(false),
- uplocal:async()=>{const L=LOCAL;if(!L||!(L.patterns.length||L.colors.length||L.maps.length||L.prices.length))return say('No data found in this browser to upload.');if(!await ask('Replace ALL online data with the data stored in this browser?'))return;
+ uplocal:async()=>{const L=LOCAL;if(!L||!(L.patterns.length||L.colors.length||L.maps.length||L.prices.length||(L.trades||[]).length))return say('No data found in this browser to upload.');if(!await ask('Replace ALL online data with the data stored in this browser?'))return;
   const d=JSON.parse(JSON.stringify(L,(k,v)=>k=='th'||k=='url'||k=='turl'?undefined:v));let bad=0,why='';
   for(const p of d.patterns){for(const a of p.atts||[]){try{const b=await idbGet(a.id);if(!b)throw new Error('file not found in this browser');await attachBlob(a,b,a.name)}catch(x){bad++;why=why||(x&&x.message||String(x))}}p.atts=(p.atts||[]).filter(a=>a.path)}
-  S=Object.assign({n:0,rate:0,colors:[],maps:[],prices:[],patterns:[]},d);tab='patterns';sel=null;save();r();say(done(S,bad,why))},
+  d.trades=d.trades||[];for(const t of d.trades){for(const a of t.photos||[]){try{const b=await idbGet(a.id);if(!b)throw new Error('file not found in this browser');await attachBlob(a,b,a.name)}catch(x){bad++;why=why||(x&&x.message||String(x))}}t.photos=(t.photos||[]).filter(a=>a.path)}
+  S=Object.assign({n:0,rate:0,colors:[],maps:[],prices:[],trades:[],patterns:[]},d);tab='patterns';sel=null;save();r();say(done(S,bad,why))},
  pubzip:async()=>{
   try{if(!window.JSZip)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}catch(x){return say('Could not load the ZIP library. Check your internet connection and try again.')}
   const z=new JSZip(),d=JSON.parse(JSON.stringify(S,(k,v)=>k=='th'?undefined:v));let bad=0;
@@ -330,6 +396,7 @@ const act={
   S=LOCAL=d;save();r()},
  bk:async()=>{const b2d=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>res(fr.result);fr.readAsDataURL(b)}),_files={};
   for(const p of S.patterns)for(const a of p.atts){const b=await fget(a.id).catch(()=>null);if(b)_files[a.id]={type:b.type||a.type,data:await b2d(b)}}
+  for(const t of S.trades||[])for(const a of t.photos||[]){const b=await fget(a.id).catch(()=>null);if(b)_files[a.id]={type:b.type||a.type,data:await b2d(b)}}
   dl('ems-backup-'+today()+'.json',JSON.stringify({...S,_files}),'application/json')}
 };
 /* ---- shared online database (Supabase REST, no library needed) ---- */
@@ -341,10 +408,11 @@ async function ensureSess(){if(!SESS||SESS.expires_at*1000>Date.now()+60000)retu
  catch(e){SESS=null;try{localStorage.removeItem('ems-sess')}catch(x){}}}
 async function api(path,o={}){await ensureSess();const h={apikey:CFG.key,...(SESS?{Authorization:'Bearer '+SESS.access_token}:{}),...(o.headers||{})},x=await fetch(CFG.url+path,{...o,headers:h});if(!x.ok){const t=await x.text().catch(()=>'');throw new Error(x.status+' '+t.slice(0,160))}return x}
 const js=d=>JSON.stringify(d,(k,v)=>k=='th'||k=='url'||k=='turl'?undefined:v);
-function docsOf(s){const m=new Map(),a=(k,id,d)=>m.set(k+'|'+id,js(d));s.patterns.forEach(p=>a('pattern',p.id,p));s.colors.forEach(c=>a('color',c.id,c));s.maps.forEach(c=>a('map',c.id,c));s.prices.forEach(c=>a('price',c.id,c));a('setting','main',{n:s.n,rate:s.rate});return m}
-function fromRows(rows){const s={n:0,rate:0,colors:[],maps:[],prices:[],patterns:[]};
- for(const{kind,id,data}of rows){if(kind=='pattern')s.patterns.push(data);else if(kind=='color')s.colors.push(data);else if(kind=='map')s.maps.push(data);else if(kind=='price')s.prices.push(data);else if(kind=='setting'&&id=='main'){s.n=data.n||0;s.rate=data.rate||0}}
- s.patterns.sort((a,b)=>b.id.localeCompare(a.id));s.patterns.forEach(p=>{p.atts=p.atts||[];p.recipes=p.recipes||[];p.labor=p.labor||{};p.atts.forEach(a=>{if(a.path)a.url=pubUrl(a.path);if(a.tpath)a.turl=pubUrl(a.tpath)})});return s}
+function docsOf(s){const m=new Map(),a=(k,id,d)=>m.set(k+'|'+id,js(d));s.patterns.forEach(p=>a('pattern',p.id,p));s.colors.forEach(c=>a('color',c.id,c));s.maps.forEach(c=>a('map',c.id,c));s.prices.forEach(c=>a('price',c.id,c));(s.trades||[]).forEach(c=>a('trade',c.id,c));a('setting','main',{n:s.n,rate:s.rate});return m}
+function fromRows(rows){const s={n:0,rate:0,colors:[],maps:[],prices:[],trades:[],patterns:[]};
+ for(const{kind,id,data}of rows){if(kind=='pattern')s.patterns.push(data);else if(kind=='color')s.colors.push(data);else if(kind=='map')s.maps.push(data);else if(kind=='price')s.prices.push(data);else if(kind=='trade')s.trades.push(data);else if(kind=='setting'&&id=='main'){s.n=data.n||0;s.rate=data.rate||0}}
+ s.patterns.sort((a,b)=>b.id.localeCompare(a.id));s.patterns.forEach(p=>{p.atts=p.atts||[];p.recipes=p.recipes||[];p.labor=p.labor||{};p.atts.forEach(a=>{if(a.path)a.url=pubUrl(a.path);if(a.tpath)a.turl=pubUrl(a.tpath)})});
+ s.trades.forEach(t=>{t.photos=t.photos||[];t.photos.forEach(a=>{if(a.path)a.url=pubUrl(a.path);if(a.tpath)a.turl=pubUrl(a.tpath)})});s.trades.sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))||b.id.localeCompare(a.id));return s}
 async function pull(){const rows=[];for(let o=0;;o+=1000){const b=await(await api('/rest/v1/ems_docs?select=kind,id,data&order=kind,id&limit=1000&offset='+o)).json();rows.push(...b);if(b.length<1000)break}return rows}
 async function getSig(){const x=await api('/rest/v1/ems_docs?select=updated_at&order=updated_at.desc&limit=1',{headers:{Prefer:'count=exact'}}),b=await x.json();return(b[0]?b[0].updated_at:'')+'|'+((x.headers.get('content-range')||'').split('/')[1]||'')}
 async function cloudLoad(){S=fromRows(await pull());SNAP=docsOf(S);SYNC='';try{SIG=await getSig()}catch(e){}}
@@ -360,7 +428,7 @@ async function flush(){if(busy){sched();return}busy=true;SYNC='saving';applyHead
   SNAP=cur;dirty=false;SYNC='saved';try{SIG=await getSig()}catch(e){}applyHead()}
  catch(e){console.error(e);dirty=false;busy=false;SYNC='';say('Could not save to the online database. Your last change was not saved. Check your connection and that your account is on the editors list. Details: '+(e&&e.message||e));try{await cloudLoad();r()}catch(x){}return}
  busy=false}
-async function poll(){if(!CLOUD||busy||dirty)return;const a=document.activeElement;if(stage||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;try{const g=await getSig();if(g!==SIG){await cloudLoad();r()}}catch(e){}}
+async function poll(){if(!CLOUD||busy||dirty)return;const a=document.activeElement;if(stage||TG||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;try{const g=await getSig();if(g!==SIG){await cloudLoad();r()}}catch(e){}}
 async function nextN(){if(CLOUD){try{const b=await(await api('/rest/v1/ems_docs?kind=eq.pattern&select=id&order=id.desc&limit=1')).json();S.n=Math.max(S.n,b[0]?+b[0].id.slice(2)||0:0)}catch(e){}}return++S.n}
 async function upFile(path,blob,type){await api('/storage/v1/object/attachments/'+path,{method:'POST',headers:{'Content-Type':type||blob.type||'application/octet-stream','x-upsert':'true'},body:blob})}
 async function delFile(path){if(path)try{await api('/storage/v1/object/attachments/'+path,{method:'DELETE'})}catch(e){}}
@@ -386,6 +454,7 @@ function signOut(){const t=SESS&&SESS.access_token;SESS=null;ISED=false;ro=true;
 function setMode(m){if(!ro)LOCAL=S;ro=m=='pub'&&!!PUB;S=ro?PUB:LOCAL;sel=null;stage=null;pend=null;try{localStorage['ems-mode']=ro?'pub':'local'}catch(e){}}
 const shrink=(b,max,q)=>new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);c.toBlob(o=>o?res(o):rej(),'image/jpeg',q)};im.src=fr.result};fr.readAsDataURL(b)});
 const ch={
+ ...trCh,
  mode:e=>{setMode(e.value);r()},
  lang:e=>{lang=e.value;try{localStorage['ems-lang']=lang}catch(x){}r()},
  ps:e=>{F.ps=e.value;r()},cf:e=>{F[e.dataset.k]=e.value;if(e.dataset.k!='cp')F.cp=0;r()},rate:e=>{S.rate=+e.value||0;save()},
@@ -409,17 +478,17 @@ const ch={
  cvt:e=>{CV.tb=e.checked?[...CV.tb,e.value]:CV.tb.filter(b=>b!=e.value);CV.go=0},
  rest:async e=>{let d;try{d=JSON.parse(await e.files[0].text());if(!Array.isArray(d.patterns))throw 0}catch(x){e.value='';return say('That file is not a valid EMS backup.')}
   e.value='';if(!await ask('Replace all current data with this backup?'))return;
-  const fl=d._files||{};delete d._files;d.patterns.forEach(p=>(p.atts=p.atts||[]).forEach(a=>delete a.th));let bad=0,why='';
-  for(const a of d.patterns.flatMap(p=>p.atts)){const o=fl[a.id];try{if(!o){if(CLOUD&&!a.path)throw new Error('the backup has no file for '+a.name);continue}
+  const fl=d._files||{};delete d._files;d.trades=d.trades||[];d.trades.forEach(t=>t.photos=t.photos||[]);d.patterns.forEach(p=>(p.atts=p.atts||[]).forEach(a=>delete a.th));let bad=0,why='';
+  for(const a of d.patterns.flatMap(p=>p.atts).concat(d.trades.flatMap(t=>t.photos))){const o=fl[a.id];try{if(!o){if(CLOUD&&!a.path)throw new Error('the backup has no file for '+a.name);continue}
    const u=atob(o.data.split(',')[1]),n=new Uint8Array(u.length);for(let i=0;i<u.length;i++)n[i]=u.charCodeAt(i);const bl=new Blob([n],{type:o.type});if(CLOUD)await attachBlob(a,bl,a.name);else await fput(a.id,bl)}catch(x){bad++;why=why||(x&&x.message||String(x))}}
-  if(CLOUD)d.patterns.forEach(p=>p.atts=p.atts.filter(a=>a.path));
-  S=Object.assign({n:0,rate:0,colors:[],maps:[],prices:[],patterns:[]},d);tab='patterns';sel=null;save();r();say(done(S,bad,why))}
+  if(CLOUD){d.patterns.forEach(p=>p.atts=p.atts.filter(a=>a.path));d.trades.forEach(t=>t.photos=t.photos.filter(a=>a.path))}
+  S=Object.assign({n:0,rate:0,colors:[],maps:[],prices:[],trades:[],patterns:[]},d);tab='patterns';sel=null;save();r();say(done(S,bad,why))}
 };
 document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a&&ro&&!OKA.has(a.dataset.a))return;if(a&&act[a.dataset.a])act[a.dataset.a](a.dataset,a)});
 document.addEventListener('change',e=>{const c=e.target.dataset&&e.target.dataset.c;if(c&&ro&&!['cf','cv','cvt','lang','mode'].includes(c))return;if(c&&ch[c])ch[c](e.target)});
 document.addEventListener('input',e=>{const l=e.target.dataset&&e.target.dataset.live;if(l){F[l]=e.target.value;if(l=='cq')F.cp=0;r()}});
 (async()=>{if(CLOUD){try{await cloudInit()}catch(e){console.error(e);CLOUD=false;ro=false;S=LOCAL;say('Could not connect to the online database, so the data stored in this browser is shown instead. Details: '+(e&&e.message||e))}}
- if(!CLOUD){try{const x=await fetch('data.json',{cache:'no-cache'});if(x.ok){const d=await x.json();if(d&&Array.isArray(d.patterns)){delete d._files;PUB=Object.assign({n:0,rate:0,colors:[],maps:[],prices:[],patterns:[]},d)}}}catch(e){}
+ if(!CLOUD){try{const x=await fetch('data.json',{cache:'no-cache'});if(x.ok){const d=await x.json();if(d&&Array.isArray(d.patterns)){delete d._files;PUB=Object.assign({n:0,rate:0,colors:[],maps:[],prices:[],trades:[],patterns:[]},d)}}}catch(e){}
   let m='local';if(PUB){try{m=localStorage['ems-mode']||'pub'}catch(e){m='pub'}if(!OWN)m='pub'}setMode(m)}
  r();if(CLOUD){setInterval(poll,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})}})();
 </script></body></html>
